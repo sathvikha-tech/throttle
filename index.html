@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Throttle Scrollbar</title>
+    <!-- Use Orbitron font for a futuristic look -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Base page styling */
+        body {
+            background-color: #111;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: #fff;
+            font-family: 'Orbitron', sans-serif;
+            user-select: none;
+            /* Prevent text selection while dragging */
+            overflow: hidden;
+        }
+
+        /* The main container holding the widget */
+        .dashboard {
+            background: #1e1e1e;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), inset 0 2px 2px rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            border: 2px solid #333;
+            transition: transform 0.1s, border-color 0.3s;
+        }
+
+        /* Digital Speedometer Display */
+        .speedometer {
+            font-size: 56px;
+            font-weight: 700;
+            color: #0f0;
+            text-shadow: 0 0 20px #0f0;
+            background: #000;
+            padding: 15px 30px;
+            border-radius: 12px;
+            border: 2px solid #222;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 1), 0 5px 15px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            width: 200px;
+            justify-content: center;
+            transition: color 0.3s, text-shadow 0.3s;
+        }
+
+        .speedometer .unit {
+            font-size: 18px;
+            color: #666;
+            text-shadow: none;
+            letter-spacing: 1px;
+        }
+
+        /* Displays the current speed text */
+        .speed-badge {
+            background: #000;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border: 1px solid #333;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 1);
+            width: 180px;
+            text-align: center;
+            color: #0f0;
+            text-shadow: 0 0 10px #0f0;
+            transition: color 0.3s, text-shadow 0.3s;
+        }
+
+        /* Wrapper for the scroll track */
+        .track-wrapper {
+            position: relative;
+            width: 40px;
+            height: 400px;
+            background: #0a0a0a;
+            border-radius: 20px;
+            box-shadow: inset 0 10px 20px rgba(0, 0, 0, 0.9), inset 0 2px 5px rgba(255, 255, 255, 0.05);
+            border: 2px solid #222;
+        }
+
+        /* Glowing bar behind the grip that shows applied speed */
+        .fill-bar {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 16px;
+            height: 0%;
+            /* Dynamic height based on JS */
+            border-radius: 8px;
+            background: #0f0;
+            box-shadow: 0 0 15px #0f0;
+            transition: background 0.1s, box-shadow 0.1s;
+            pointer-events: none;
+            /* Let mouse events pass through to track */
+        }
+
+        /* The draggable metallic grip module */
+        .grip {
+            position: absolute;
+            left: 50%;
+            bottom: 0%;
+            /* Dynamic bottom offset updated by JS */
+            transform: translate(-50%, 50%);
+            width: 80px;
+            height: 50px;
+            /* Metallic gradient base */
+            background: linear-gradient(90deg, #111, #444 20%, #999 50%, #444 80%, #111);
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.8), inset 0 2px 5px rgba(255, 255, 255, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        /* Metallic stripes across the grip to simulate a motorcycle throttle */
+        .grip::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(to bottom,
+                    transparent,
+                    transparent 6px,
+                    rgba(0, 0, 0, 0.6) 6px,
+                    rgba(0, 0, 0, 0.6) 12px);
+            border-radius: 5px;
+            pointer-events: none;
+        }
+
+        /* Raised end caps on the grip to complete the cylinder aesthetic */
+        .grip::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-left: 6px solid #222;
+            border-right: 6px solid #222;
+            top: 0;
+            left: 0;
+            border-radius: 8px;
+            box-sizing: border-box;
+            background: transparent;
+            pointer-events: none;
+            box-shadow: inset 2px 0 5px rgba(255, 255, 255, 0.2), inset -2px 0 5px rgba(255, 255, 255, 0.2);
+        }
+
+        /* Custom Alert Notification banner style */
+        .custom-alert {
+            position: fixed;
+            top: -100px;
+            /* Hidden above viewport by default */
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 0, 0, 0.2);
+            border: 2px solid #f00;
+            color: #fff;
+            padding: 15px 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px #f00, inset 0 0 10px #f00;
+            font-size: 20px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            z-index: 100;
+            transition: top 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Triggers the alert transition to drop down into view */
+        .custom-alert.show {
+            top: 40px;
+        }
+
+        /* CSS Shake Animation for the dashboard */
+        @keyframes shake {
+            0% {
+                transform: translate(1px, 1px) rotate(0deg);
+            }
+
+            10% {
+                transform: translate(-1px, -2px) rotate(-1deg);
+            }
+
+            20% {
+                transform: translate(-3px, 0px) rotate(1deg);
+            }
+
+            30% {
+                transform: translate(3px, 2px) rotate(0deg);
+            }
+
+            40% {
+                transform: translate(1px, -1px) rotate(1deg);
+            }
+
+            50% {
+                transform: translate(-1px, 2px) rotate(-1deg);
+            }
+
+            60% {
+                transform: translate(-3px, 1px) rotate(0deg);
+            }
+
+            70% {
+                transform: translate(3px, 1px) rotate(-1deg);
+            }
+
+            80% {
+                transform: translate(-1px, -1px) rotate(1deg);
+            }
+
+            90% {
+                transform: translate(1px, 2px) rotate(0deg);
+            }
+
+            100% {
+                transform: translate(1px, -2px) rotate(-1deg);
+            }
+        }
+
+        /* High frequency vibrating effect for the dashboard in the red zone */
+        .dashboard.vibrating {
+            animation: shake 0.04s infinite;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Notification overlay alert dialog -->
+    <div class="custom-alert" id="customAlert">WARNING: Maximum speed reached!</div>
+
+    <div class="dashboard" id="dashboard">
+        <!-- Digital Speedometer -->
+        <div class="speedometer" id="speedometer">
+            <span id="speedValue">000</span>
+            <span class="unit">KM/H</span>
+        </div>
+
+        <!-- Interactive speed read-out badge -->
+        <div class="speed-badge" id="speedBadge">Slow</div>
+
+        <div class="track-wrapper" id="track">
+            <!-- Background vertical bar that heightens dynamically -->
+            <div class="fill-bar" id="fillBar"></div>
+            <!-- Interactive draggable metallic module -->
+            <div class="grip" id="grip"></div>
+        </div>
+    </div>
+
+    <script>
+        // Select core DOM Elements needed for interaction
+        const track = document.getElementById('track');
+        const grip = document.getElementById('grip');
+        const fillBar = document.getElementById('fillBar');
+        const speedBadge = document.getElementById('speedBadge');
+        const speedometerValue = document.getElementById('speedValue');
+        const customAlert = document.getElementById('customAlert');
+        const dashboard = document.getElementById('dashboard');
+
+        let isDragging = false;
+        let currentPercentage = 0;
+        let currentTierName = 'slow';
+        let alertTriggered = false;
+        let springAnimationId = null;
+        let hapticIntervalId = null; // Background hardware vibration loop
+
+        // Definitions for the 3 visual speed tiers
+        const colors = {
+            slow: { name: 'slow', color: '#0f0', text: 'Slow' },
+            medium: { name: 'medium', color: '#ff0', text: 'Normal speed' },
+            fast: { name: 'fast', color: '#f00', text: 'Very fast!' }
+        };
+
+        // Hardware Haptic Feedback controller
+        function startHaptic() {
+            if (!hapticIntervalId && navigator.vibrate) {
+                // Initial pulse
+                navigator.vibrate(50);
+                // Continuous rumble loop as long as dragging in red zone
+                hapticIntervalId = setInterval(() => {
+                    navigator.vibrate(50);
+                }, 100);
+            }
+        }
+
+        function stopHaptic() {
+            if (hapticIntervalId) {
+                clearInterval(hapticIntervalId);
+                hapticIntervalId = null;
+            }
+        }
+
+        // When the user clicks or taps on the grip to initialize drag
+        grip.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            document.body.style.cursor = 'grabbing';
+            grip.style.cursor = 'grabbing';
+
+            if (springAnimationId) {
+                cancelAnimationFrame(springAnimationId);
+                springAnimationId = null;
+            }
+            e.preventDefault();
+        });
+
+        // Listen on the window for mouseup to ensure release is caught anywhere
+        window.addEventListener('mouseup', () => {
+            if (isDragging) {
+                isDragging = false;
+                document.body.style.cursor = 'default';
+                grip.style.cursor = 'pointer';
+
+                // Immediately disable high-speed vibrating effects to simulate throttle release
+                dashboard.classList.remove('vibrating');
+                stopHaptic();
+
+                // Start spring return animation to snap throttle back to 0
+                returnToZero();
+            }
+        });
+
+        // Spring implementation to linearly decay throttle to 0 when released
+        function returnToZero() {
+            if (currentPercentage > 0) {
+                currentPercentage -= 3;
+                if (currentPercentage < 0) currentPercentage = 0;
+
+                updateThrottle(currentPercentage);
+
+                springAnimationId = requestAnimationFrame(returnToZero);
+            }
+        }
+
+        // The main movement logic handler bound to mousemove
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+
+            const trackRect = track.getBoundingClientRect();
+            let y = e.clientY - trackRect.top;
+
+            if (y < 0) y = 0;
+            if (y > trackRect.height) y = trackRect.height;
+
+            currentPercentage = 100 - (y / trackRect.height * 100);
+            updateThrottle(currentPercentage);
+        });
+
+        // Primary rendering function to update layout and trigger auxiliary effects
+        function updateThrottle(percentage) {
+            grip.style.bottom = `${percentage}%`;
+            fillBar.style.height = `${percentage}%`;
+
+            const simulatedSpeed = Math.round((percentage / 100) * 300);
+            speedometerValue.textContent = simulatedSpeed.toString().padStart(3, '0');
+
+            let tier;
+            if (percentage < 33) {
+                tier = colors.slow;
+            } else if (percentage < 66) {
+                tier = colors.medium;
+            } else {
+                tier = colors.fast;
+            }
+
+            // Central feature requirement: Vibration focused exclusively on 'Very Fast / Red Zone'
+            if (tier.name === 'fast' && isDragging) {
+                // Apply visual CSS shake continuously to dashboard
+                dashboard.classList.add('vibrating');
+                // Apply continuous hardware rumble
+                startHaptic();
+            } else {
+                dashboard.classList.remove('vibrating');
+                stopHaptic();
+            }
+
+            // Check if we crossed a threshold
+            if (tier.name !== currentTierName) {
+                // Flash the dashboard border temporarily
+                dashboard.style.borderColor = tier.color;
+                setTimeout(() => { dashboard.style.borderColor = '#333'; }, 300);
+
+                currentTierName = tier.name;
+            }
+
+            // Render precise CSS modifications correlating with active tier
+            fillBar.style.background = tier.color;
+            fillBar.style.boxShadow = `0 0 15px ${tier.color}`;
+            speedBadge.textContent = tier.text;
+            speedBadge.style.color = tier.color;
+            speedBadge.style.textShadow = `0 0 10px ${tier.color}`;
+            speedometerValue.style.color = tier.color;
+            speedometerValue.style.textShadow = `0 0 20px ${tier.color}`;
+
+            // Evaluate max speed alarm check
+            if (percentage > 95 && !alertTriggered) {
+                showAlert();
+                alertTriggered = true;
+            } else if (percentage < 90 && alertTriggered) {
+                alertTriggered = false;
+            }
+        }
+
+        function showAlert() {
+            customAlert.classList.add('show');
+            if (navigator.vibrate) {
+                navigator.vibrate([200, 100, 200, 100, 400]);
+            }
+            setTimeout(() => {
+                customAlert.classList.remove('show');
+            }, 2000);
+        }
+
+        // Engage boot sequence and zero UI
+        updateThrottle(0);
+    </script>
+</body>
+
+</html>
